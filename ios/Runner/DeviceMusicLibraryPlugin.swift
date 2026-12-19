@@ -61,6 +61,7 @@ final class DeviceMusicLibraryPlugin: NSObject, FlutterPlugin {
         "artist": (item.value(forProperty: MPMediaItemPropertyArtist) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown artist",
         "album": (item.value(forProperty: MPMediaItemPropertyAlbumTitle) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown album",
         "artworkId": String(item.persistentID),
+        "dateAdded": ((item.value(forProperty: MPMediaItemPropertyDateAdded) as? Date)?.timeIntervalSince1970 ?? 0) * 1000,
         "uri": assetURL.absoluteString,
       ]
     }

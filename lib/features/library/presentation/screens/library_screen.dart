@@ -4,6 +4,8 @@ import 'package:playz/core/theme/app_theme.dart';
 import 'package:playz/features/library/domain/entities/local_track.dart';
 import 'package:playz/features/library/presentation/components/local_tracks_section.dart';
 import 'package:playz/features/library/presentation/providers/local_library_provider.dart';
+import 'package:playz/features/library/presentation/providers/library_sort_provider.dart';
+import 'package:playz/features/library/domain/entities/track_sort_order.dart';
 import 'package:playz/features/now_playing/presentation/providers/playback_provider.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -16,7 +18,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   bool _searching = false;
-  _TrackSort _sort = _TrackSort.titleAscending;
 
   @override
   void dispose() {
@@ -43,105 +44,111 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       )
                       .toList())
             .toList();
-    visibleTracks.sort(_sort.compare);
+    final sort =
+        ref.watch(librarySortOrderProvider).asData?.value ??
+        TrackSortOrder.titleAscending;
+    visibleTracks.sort(sort.compare);
     final currentTrack = ref.watch(playbackQueueProvider).currentTrack;
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: _refreshLibrary,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
-              sliver: SliverList.list(
-                children: [
-                  _LibraryHeader(
-                    searching: _searching,
-                    controller: _searchController,
-                    focusNode: _searchFocus,
-                    onSearch: _openSearch,
-                    onCloseSearch: _closeSearch,
-                    onQueryChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 24),
-                  if (library.isLoading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(36),
-                        child: CircularProgressIndicator(),
-                      ),
-                    )
-                  else if (library.hasError)
-                    const _LibraryMessage(
-                      icon: Icons.error_outline,
-                      title: 'Couldn’t load your library',
-                      detail:
-                          'Check music access, then pull down to try again.',
-                    )
-                  else if (tracks.isEmpty)
-                    const _LibraryMessage(
-                      icon: Icons.album_outlined,
-                      title: 'No songs found yet',
-                      detail:
-                          'Songs in your device music library will show up here.',
-                    )
-                  else if (visibleTracks.isEmpty)
-                    _LibraryMessage(
-                      icon: Icons.search_off_rounded,
-                      title: 'No matches',
-                      detail:
-                          'No songs match “${_searchController.text.trim()}”.',
-                    )
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Songs  ·  ${visibleTracks.length}',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            PopupMenuButton<_TrackSort>(
-                              tooltip: 'Filter and sort songs',
-                              icon: const Icon(Icons.tune_rounded),
-                              onSelected: (sort) =>
-                                  setState(() => _sort = sort),
-                              itemBuilder: (context) => [
-                                for (final option in _TrackSort.values)
-                                  PopupMenuItem(
-                                    value: option,
-                                    child: Row(
-                                      children: [
-                                        Expanded(child: Text(option.label)),
-                                        if (_sort == option)
-                                          const Icon(
-                                            Icons.check,
-                                            size: 18,
-                                            color: AppColors.gold,
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        LocalTracksSection(
-                          tracks: visibleTracks,
-                          currentTrackId: currentTrack?.id,
-                          onTrackTap: _playTrack,
-                        ),
-                      ],
-                    ),
-                ],
+    return PopScope<Object?>(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching) {
+          if (_searchFocus.hasFocus) {
+            _searchFocus.unfocus();
+          } else {
+            _closeSearch();
+          }
+        }
+      },
+      child: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refreshLibrary,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverAppBar(
+                floating: true,
+                snap: true,
+                pinned: false,
+                toolbarHeight: 64,
+                titleSpacing: 22,
+                backgroundColor: AppColors.canvas,
+                surfaceTintColor: Colors.transparent,
+                title: _LibraryHeader(
+                  searching: _searching,
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  onSearch: _openSearch,
+                  onCloseSearch: _closeSearch,
+                  onQueryChanged: (_) => setState(() {}),
+                ),
               ),
-            ),
-          ],
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
+                sliver: SliverList.list(
+                  children: [
+                    if (library.isLoading)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(36),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (library.hasError)
+                      const _LibraryMessage(
+                        icon: Icons.error_outline,
+                        title: 'Couldn’t load your library',
+                        detail:
+                            'Check music access, then pull down to try again.',
+                      )
+                    else if (tracks.isEmpty)
+                      const _LibraryMessage(
+                        icon: Icons.album_outlined,
+                        title: 'No songs found yet',
+                        detail:
+                            'Songs in your device music library will show up here.',
+                      )
+                    else if (visibleTracks.isEmpty)
+                      _LibraryMessage(
+                        icon: Icons.search_off_rounded,
+                        title: 'No matches',
+                        detail:
+                            'No songs match “${_searchController.text.trim()}”.',
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Songs  ·  ${visibleTracks.length}',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              _TrackSortMenu(
+                                selected: sort,
+                                onSelected: (value) => ref
+                                    .read(librarySortOrderProvider.notifier)
+                                    .setSortOrder(value),
+                              ),
+                            ],
+                          ),
+                          LocalTracksSection(
+                            tracks: visibleTracks,
+                            currentTrackId: currentTrack?.id,
+                            onTrackTap: _playTrack,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -190,27 +197,60 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-enum _TrackSort {
-  titleAscending('Title: A to Z'),
-  titleDescending('Title: Z to A'),
-  artist('Artist: A to Z'),
-  album('Album: A to Z');
+class _TrackSortMenu extends StatelessWidget {
+  const _TrackSortMenu({required this.selected, required this.onSelected});
+  final TrackSortOrder selected;
+  final ValueChanged<TrackSortOrder> onSelected;
 
-  const _TrackSort(this.label);
-  final String label;
-
-  int compare(LocalTrack a, LocalTrack b) => switch (this) {
-    _TrackSort.titleAscending => a.title.toLowerCase().compareTo(
-      b.title.toLowerCase(),
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    alignmentOffset: const Offset(-188, 8),
+    style: MenuStyle(
+      backgroundColor: const WidgetStatePropertyAll(Color(0xFFFFFCF6)),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      elevation: const WidgetStatePropertyAll(8),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
     ),
-    _TrackSort.titleDescending => b.title.toLowerCase().compareTo(
-      a.title.toLowerCase(),
+    menuChildren: [
+      for (final option in TrackSortOrder.values)
+        SizedBox(
+          width: 236,
+          child: MenuItemButton(
+            onPressed: () => onSelected(option),
+            style: ButtonStyle(
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+              foregroundColor: WidgetStatePropertyAll(
+                selected == option ? AppColors.ink : AppColors.muted,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  selected == option
+                      ? Icons.check_circle_rounded
+                      : Icons.circle_outlined,
+                  size: 18,
+                  color: selected == option ? AppColors.gold : AppColors.muted,
+                ),
+                const SizedBox(width: 12),
+                Text(option.label),
+              ],
+            ),
+          ),
+        ),
+    ],
+    builder: (context, controller, child) => IconButton(
+      tooltip: 'Sort songs',
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+      icon: const Icon(Icons.tune_rounded),
     ),
-    _TrackSort.artist => a.artist.toLowerCase().compareTo(
-      b.artist.toLowerCase(),
-    ),
-    _TrackSort.album => a.album.toLowerCase().compareTo(b.album.toLowerCase()),
-  };
+  );
 }
 
 class _LibraryHeader extends StatelessWidget {

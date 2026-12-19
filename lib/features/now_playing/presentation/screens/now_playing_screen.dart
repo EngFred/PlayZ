@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:playz/core/theme/app_theme.dart';
 import 'package:playz/features/library/presentation/components/local_tracks_section.dart';
 import 'package:playz/features/now_playing/presentation/providers/playback_provider.dart';
+import 'package:playz/features/now_playing/presentation/components/playback_queue_sheet.dart';
 
 class NowPlayingScreen extends ConsumerWidget {
   const NowPlayingScreen({super.key});
@@ -56,7 +57,11 @@ class NowPlayingScreen extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
-                  const SizedBox(width: 48),
+                  IconButton(
+                    tooltip: 'Open queue',
+                    onPressed: () => showPlaybackQueue(context),
+                    icon: const Icon(Icons.queue_music_rounded),
+                  ),
                 ],
               ),
               const Spacer(),
@@ -131,7 +136,9 @@ class NowPlayingScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   IconButton(
-                    onPressed: queue.index > 0 ? playback.previous : null,
+                    onPressed: queue.tracks.length > 1
+                        ? playback.previous
+                        : null,
                     icon: const Icon(Icons.skip_previous_rounded, size: 36),
                   ),
                   CircleAvatar(
@@ -150,9 +157,7 @@ class NowPlayingScreen extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    onPressed: queue.index < queue.tracks.length - 1
-                        ? playback.next
-                        : null,
+                    onPressed: queue.tracks.length > 1 ? playback.next : null,
                     icon: const Icon(Icons.skip_next_rounded, size: 36),
                   ),
                 ],

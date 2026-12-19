@@ -89,6 +89,7 @@ class MainActivity : FlutterActivity() {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.IS_MUSIC,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
@@ -100,6 +101,7 @@ class MainActivity : FlutterActivity() {
             val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            val dateAddedColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
                 tracks.add(
@@ -109,6 +111,7 @@ class MainActivity : FlutterActivity() {
                         "artist" to cursor.getString(artistColumn).orEmpty().ifBlank { "Unknown artist" },
                         "album" to cursor.getString(albumColumn).orEmpty().ifBlank { "Unknown album" },
                         "artworkId" to cursor.getLong(albumIdColumn).toString(),
+                        "dateAdded" to cursor.getLong(dateAddedColumn) * 1000L,
                         "uri" to Uri.withAppendedPath(collection, id.toString()).toString(),
                     ),
                 )

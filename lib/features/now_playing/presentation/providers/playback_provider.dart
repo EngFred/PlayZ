@@ -87,6 +87,11 @@ class PlaybackQueueController extends Notifier<PlaybackQueue> {
   Future<void> next() => ref.read(playbackRepositoryProvider).skipNext();
   Future<void> previous() =>
       ref.read(playbackRepositoryProvider).skipPrevious();
+  Future<void> playQueueIndex(int index) async {
+    if (index < 0 || index >= state.tracks.length) return;
+    await ref.read(playbackRepositoryProvider).skipTo(index);
+  }
+
   Future<void> seek(Duration position) =>
       ref.read(playbackRepositoryProvider).seek(position);
 }

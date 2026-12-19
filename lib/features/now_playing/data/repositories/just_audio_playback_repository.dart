@@ -25,8 +25,27 @@ class JustAudioPlaybackRepository implements PlaybackRepository {
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
-  Future<void> skipNext() => _player.seekToNext();
+  Future<void> skipNext() async {
+    final count = _player.sequence.length;
+    final index = _player.currentIndex;
+    if (count == 0 || index == null) return;
+    await _player.seek(Duration.zero, index: (index + 1) % count);
+    await _player.play();
+  }
 
   @override
-  Future<void> skipPrevious() => _player.seekToPrevious();
+  Future<void> skipPrevious() async {
+    final count = _player.sequence.length;
+    final index = _player.currentIndex;
+    if (count == 0 || index == null) return;
+    await _player.seek(Duration.zero, index: (index - 1 + count) % count);
+    await _player.play();
+  }
+
+  @override
+  Future<void> skipTo(int index) async {
+    if (index < 0 || index >= _player.sequence.length) return;
+    await _player.seek(Duration.zero, index: index);
+    await _player.play();
+  }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:playz/core/theme/app_theme.dart';
 import 'package:playz/features/library/presentation/components/local_tracks_section.dart';
 import 'package:playz/features/now_playing/presentation/providers/playback_provider.dart';
+import 'package:playz/features/now_playing/presentation/components/playback_queue_sheet.dart';
 
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key});
@@ -51,6 +52,14 @@ class MiniPlayer extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Open queue',
+                onPressed: () => showPlaybackQueue(context),
+                icon: const Icon(
+                  Icons.queue_music_rounded,
+                  color: Colors.white70,
                 ),
               ),
               IconButton(

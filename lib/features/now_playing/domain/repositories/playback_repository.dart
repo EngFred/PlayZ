@@ -7,4 +7,5 @@ abstract interface class PlaybackRepository {
   Future<void> seek(Duration position);
   Future<void> skipNext();
   Future<void> skipPrevious();
+  Future<void> skipTo(int index);
 }

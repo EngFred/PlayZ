@@ -55,6 +55,8 @@ class _FakePlaybackRepository implements PlaybackRepository {
   Future<void> skipNext() async {}
   @override
   Future<void> skipPrevious() async {}
+  @override
+  Future<void> skipTo(int index) async {}
 }
 
 void main() {

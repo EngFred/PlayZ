@@ -8,13 +8,18 @@ final class DeviceMusicLibraryPlugin: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "checkMusicAccess" || call.method == "requestMusicAccess" else {
+    guard call.method == "checkMusicAccess" || call.method == "requestMusicAccess" || call.method == "loadArtwork" else {
       result(FlutterMethodNotImplemented)
       return
     }
 
     let status = MPMediaLibrary.authorizationStatus()
     NSLog("PlayZ music-library access status: %ld", status.rawValue)
+    if call.method == "loadArtwork" {
+      let id = (call.arguments as? [String: Any])?["id"] as? String
+      result(id.flatMap { loadArtwork(trackId: $0) })
+      return
+    }
     if call.method == "checkMusicAccess" {
       result(status == .authorized ? loadLibrary() : emptyLibraryAccess())
       return
@@ -55,10 +60,22 @@ final class DeviceMusicLibraryPlugin: NSObject, FlutterPlugin {
         "title": (item.value(forProperty: MPMediaItemPropertyTitle) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown title",
         "artist": (item.value(forProperty: MPMediaItemPropertyArtist) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown artist",
         "album": (item.value(forProperty: MPMediaItemPropertyAlbumTitle) as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Unknown album",
+        "artworkId": String(item.persistentID),
         "uri": assetURL.absoluteString,
       ]
     }
     NSLog("PlayZ loaded %ld local music-library tracks", tracks.count)
     return ["permissionGranted": true, "tracks": tracks]
+  }
+
+  private func loadArtwork(trackId: String) -> FlutterStandardTypedData? {
+    guard let persistentID = UInt64(trackId) else { return nil }
+    let query = MPMediaQuery.songs()
+    let predicate = MPMediaPropertyPredicate(value: NSNumber(value: persistentID), forProperty: MPMediaItemPropertyPersistentID)
+    query.addFilterPredicate(predicate)
+    guard let artwork = query.items?.first?.artwork,
+          let image = artwork.image(at: CGSize(width: 600, height: 600)),
+          let data = image.jpegData(compressionQuality: 0.9) else { return nil }
+    return FlutterStandardTypedData(bytes: data)
   }
 }

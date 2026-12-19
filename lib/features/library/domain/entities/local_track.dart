@@ -5,6 +5,7 @@ class LocalTrack {
     required this.artist,
     required this.album,
     required this.filePath,
+    this.artworkId,
   });
 
   factory LocalTrack.fromMap(Map<String, dynamic> map) => LocalTrack(
@@ -13,6 +14,7 @@ class LocalTrack {
     artist: map['artist'] as String? ?? 'Unknown artist',
     album: map['album'] as String? ?? 'Unknown album',
     filePath: map['uri'] as String,
+    artworkId: map['artworkId'] as String?,
   );
 
   final String id;
@@ -20,4 +22,5 @@ class LocalTrack {
   final String artist;
   final String album;
   final String filePath;
+  final String? artworkId;
 }

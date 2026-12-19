@@ -59,7 +59,7 @@ class LocalLibraryController extends AsyncNotifier<LibrarySnapshot> {
   }
 
   Future<void> rescanLibrary() async {
-    state = const AsyncLoading();
+    final previous = state.asData?.value;
     try {
       state = AsyncData(await ref.read(loadDeviceMusicProvider).call());
     } catch (error, stackTrace) {
@@ -68,7 +68,12 @@ class LocalLibraryController extends AsyncNotifier<LibrarySnapshot> {
         error: error,
         stackTrace: stackTrace,
       );
-      state = AsyncError(error, stackTrace);
+      if (previous != null) {
+        state = AsyncData(previous);
+      } else {
+        state = AsyncError(error, stackTrace);
+      }
+      rethrow;
     }
   }
 }

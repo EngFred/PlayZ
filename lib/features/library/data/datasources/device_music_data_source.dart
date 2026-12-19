@@ -47,6 +47,21 @@ class DeviceMusicDataSource {
     return mapped;
   }
 
+  Future<Uint8List?> loadArtwork(String artworkId) async {
+    try {
+      return await _channel.invokeMethod<Uint8List>('loadArtwork', {
+        'id': artworkId,
+      });
+    } catch (error, stackTrace) {
+      appLogger.w(
+        'Could not load album artwork.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> _invoke(String method) async {
     try {
       return await _channel.invokeMapMethod<String, dynamic>(method);

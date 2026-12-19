@@ -1,84 +1,274 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:playz/core/theme/app_theme.dart';
+import 'package:playz/features/library/domain/entities/local_track.dart';
 import 'package:playz/features/library/presentation/components/local_tracks_section.dart';
 import 'package:playz/features/library/presentation/providers/local_library_provider.dart';
+import 'package:playz/features/now_playing/presentation/providers/playback_provider.dart';
 
-class LibraryScreen extends ConsumerWidget {
+class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
+  @override
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _searching = false;
+  _TrackSort _sort = _TrackSort.titleAscending;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final library = ref.watch(localLibraryProvider);
     final snapshot = library.asData?.value;
-    final tracks = snapshot?.tracks ?? const [];
+    final tracks = snapshot?.tracks ?? const <LocalTrack>[];
+    final query = _searchController.text.trim().toLowerCase();
+    final visibleTracks =
+        (query.isEmpty
+                ? tracks
+                : tracks
+                      .where(
+                        (track) =>
+                            '${track.title} ${track.artist} ${track.album}'
+                                .toLowerCase()
+                                .contains(query),
+                      )
+                      .toList())
+            .toList();
+    visibleTracks.sort(_sort.compare);
+    final currentTrack = ref.watch(playbackQueueProvider).currentTrack;
+
     return SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
-            sliver: SliverList.list(
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Your library',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -1,
-                        ),
+      child: RefreshIndicator(
+        onRefresh: _refreshLibrary,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+              sliver: SliverList.list(
+                children: [
+                  _LibraryHeader(
+                    searching: _searching,
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    onSearch: _openSearch,
+                    onCloseSearch: _closeSearch,
+                    onQueryChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 24),
+                  if (library.isLoading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(36),
+                        child: CircularProgressIndicator(),
                       ),
+                    )
+                  else if (library.hasError)
+                    const _LibraryMessage(
+                      icon: Icons.error_outline,
+                      title: 'Couldn’t load your library',
+                      detail:
+                          'Check music access, then pull down to try again.',
+                    )
+                  else if (tracks.isEmpty)
+                    const _LibraryMessage(
+                      icon: Icons.album_outlined,
+                      title: 'No songs found yet',
+                      detail:
+                          'Songs in your device music library will show up here.',
+                    )
+                  else if (visibleTracks.isEmpty)
+                    _LibraryMessage(
+                      icon: Icons.search_off_rounded,
+                      title: 'No matches',
+                      detail:
+                          'No songs match “${_searchController.text.trim()}”.',
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Songs  ·  ${visibleTracks.length}',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            PopupMenuButton<_TrackSort>(
+                              tooltip: 'Filter and sort songs',
+                              icon: const Icon(Icons.tune_rounded),
+                              onSelected: (sort) =>
+                                  setState(() => _sort = sort),
+                              itemBuilder: (context) => [
+                                for (final option in _TrackSort.values)
+                                  PopupMenuItem(
+                                    value: option,
+                                    child: Row(
+                                      children: [
+                                        Expanded(child: Text(option.label)),
+                                        if (_sort == option)
+                                          const Icon(
+                                            Icons.check,
+                                            size: 18,
+                                            color: AppColors.gold,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        LocalTracksSection(
+                          tracks: visibleTracks,
+                          currentTrackId: currentTrack?.id,
+                          onTrackTap: _playTrack,
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      onPressed: library.isLoading
-                          ? null
-                          : () => ref
-                                .read(localLibraryProvider.notifier)
-                                .rescanLibrary(),
-                      tooltip: 'Scan library again',
-                      icon: const Icon(Icons.refresh_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  snapshot == null
-                      ? 'Your songs will appear here.'
-                      : '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'} on this device',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 26),
-                if (library.isLoading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(36),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
-                else if (library.hasError)
-                  const _LibraryMessage(
-                    icon: Icons.error_outline,
-                    title: 'Couldn’t load your library',
-                    detail: 'Check music access, then try scanning again.',
-                  )
-                else if (tracks.isEmpty)
-                  const _LibraryMessage(
-                    icon: Icons.album_outlined,
-                    title: 'No songs found yet',
-                    detail:
-                        'Songs in your device music library will show up here.',
-                  )
-                else
-                  LocalTracksSection(tracks: tracks),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _searchFocus.requestFocus(),
+    );
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _searchFocus.unfocus();
+    setState(() => _searching = false);
+  }
+
+  Future<void> _playTrack(LocalTrack track) async {
+    final tracks =
+        ref.read(localLibraryProvider).asData?.value.tracks ??
+        const <LocalTrack>[];
+    try {
+      await ref.read(playbackQueueProvider.notifier).playTrack(track, tracks);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'PlayZ couldn’t play this track. The file may no longer be available.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _refreshLibrary() async {
+    try {
+      await ref.read(localLibraryProvider.notifier).rescanLibrary();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PlayZ couldn’t refresh your library.')),
+      );
+    }
+  }
+}
+
+enum _TrackSort {
+  titleAscending('Title: A to Z'),
+  titleDescending('Title: Z to A'),
+  artist('Artist: A to Z'),
+  album('Album: A to Z');
+
+  const _TrackSort(this.label);
+  final String label;
+
+  int compare(LocalTrack a, LocalTrack b) => switch (this) {
+    _TrackSort.titleAscending => a.title.toLowerCase().compareTo(
+      b.title.toLowerCase(),
+    ),
+    _TrackSort.titleDescending => b.title.toLowerCase().compareTo(
+      a.title.toLowerCase(),
+    ),
+    _TrackSort.artist => a.artist.toLowerCase().compareTo(
+      b.artist.toLowerCase(),
+    ),
+    _TrackSort.album => a.album.toLowerCase().compareTo(b.album.toLowerCase()),
+  };
+}
+
+class _LibraryHeader extends StatelessWidget {
+  const _LibraryHeader({
+    required this.searching,
+    required this.controller,
+    required this.focusNode,
+    required this.onSearch,
+    required this.onCloseSearch,
+    required this.onQueryChanged,
+  });
+  final bool searching;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onSearch;
+  final VoidCallback onCloseSearch;
+  final ValueChanged<String> onQueryChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: searching
+              ? TextField(
+                  key: const ValueKey('library-search'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  onChanged: onQueryChanged,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    hintText: 'Search your music',
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                )
+              : const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Your library',
+                    key: ValueKey('library-title'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                ),
+        ),
+      ),
+      IconButton(
+        onPressed: searching ? onCloseSearch : onSearch,
+        tooltip: searching ? 'Close search' : 'Search library',
+        icon: Icon(searching ? Icons.close_rounded : Icons.search_rounded),
+      ),
+    ],
+  );
 }
 
 class _LibraryMessage extends StatelessWidget {

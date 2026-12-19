@@ -53,6 +53,10 @@ class MainActivity : FlutterActivity() {
                             ActivityCompat.requestPermissions(this, arrayOf(audioPermission()), permissionRequestCode)
                         }
                     }
+                    "loadArtwork" -> {
+                        val id = call.argument<String>("id")
+                        result.success(id?.let { loadArtwork(it) })
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -84,6 +88,7 @@ class MainActivity : FlutterActivity() {
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.IS_MUSIC,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
@@ -94,6 +99,7 @@ class MainActivity : FlutterActivity() {
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
                 tracks.add(
@@ -102,6 +108,7 @@ class MainActivity : FlutterActivity() {
                         "title" to cursor.getString(titleColumn).orEmpty().ifBlank { "Unknown title" },
                         "artist" to cursor.getString(artistColumn).orEmpty().ifBlank { "Unknown artist" },
                         "album" to cursor.getString(albumColumn).orEmpty().ifBlank { "Unknown album" },
+                        "artworkId" to cursor.getLong(albumIdColumn).toString(),
                         "uri" to Uri.withAppendedPath(collection, id.toString()).toString(),
                     ),
                 )
@@ -109,5 +116,10 @@ class MainActivity : FlutterActivity() {
         }
         Log.i(channelName, "Loaded ${tracks.size} audio tracks from MediaStore")
         return mapOf("permissionGranted" to true, "tracks" to tracks)
+    }
+
+    private fun loadArtwork(albumId: String): ByteArray? {
+        val artworkUri = Uri.parse("content://media/external/audio/albumart/$albumId")
+        return contentResolver.openInputStream(artworkUri)?.use { it.readBytes() }
     }
 }
